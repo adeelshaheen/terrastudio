@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TerraStudio – Terraform Web IDE</title>
+
+  <!-- CodeMirror 5 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/codemirror.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/codemirror.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/mode/ruby/ruby.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/addon/edit/matchbrackets.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/addon/edit/closebrackets.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/addon/comment/comment.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/addon/fold/foldcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/addon/fold/brace-fold.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/addon/search/search.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/addon/search/searchcursor.min.js"></script>
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!--  TOP BAR                                               -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<header class="topbar">
+  <div class="topbar-left">
+    <div class="logo">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+        <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="#7B42BC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="logo-text">Terra<span class="logo-accent">Studio</span></span>
+    </div>
+
+    <div class="topbar-sep"></div>
+
+    <div class="project-selector">
+      <label>Project:</label>
+      <select id="projectSelect">
+        <option value="">— select project —</option>
+      </select>
+      <button class="btn btn-icon" id="btnNewProject" title="New Project">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
+      <button class="btn btn-icon btn-danger" id="btnDeleteProject" title="Delete Project">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+      </button>
+    </div>
+
+    <div class="topbar-sep"></div>
+
+    <div class="workspace-selector">
+      <label>Workspace:</label>
+      <select id="workspaceSelect">
+        <option value="default">default</option>
+      </select>
+      <button class="btn btn-icon" id="btnNewWorkspace" title="New Workspace">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="topbar-right">
+    <div id="tfStatus" class="tf-status tf-status--checking">
+      <span class="tf-dot"></span>
+      <span id="tfStatusText">Checking Terraform...</span>
+    </div>
+    <button class="btn btn-icon" id="btnEnvVars" title="Environment Variables">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+    </button>
+    <button class="btn btn-icon" id="btnHelp" title="Help">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    </button>
+  </div>
+</header>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!--  MAIN LAYOUT                                           -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="main-layout">
+
+  <!-- ── LEFT SIDEBAR ─────────────────────────────────── -->
+  <aside class="sidebar sidebar-left">
+
+    <!-- File Explorer -->
+    <div class="sidebar-section">
+      <div class="sidebar-section-header">
+        <span>FILES</span>
+        <div class="sidebar-actions">
+          <button class="btn btn-icon btn-sm" id="btnNewFile" title="New File">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+          <button class="btn btn-icon btn-sm" id="btnRefreshFiles" title="Refresh">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          </button>
+        </div>
+      </div>
+      <div id="fileList" class="file-list">
+        <div class="empty-state">Select a project to view files</div>
+      </div>
+    </div>
+
+    <!-- Template Library -->
+    <div class="sidebar-section sidebar-section-templates">
+      <div class="sidebar-section-header">
+        <span>TEMPLATES</span>
+      </div>
+
+      <div class="template-providers">
+        <button class="provider-btn active" data-provider="all">All</button>
+        <button class="provider-btn" data-provider="aws">
+          <span class="provider-icon provider-aws">AWS</span>
+        </button>
+        <button class="provider-btn" data-provider="azure">
+          <span class="provider-icon provider-azure">AZ</span>
+        </button>
+        <button class="provider-btn" data-provider="gcp">
+          <span class="provider-icon provider-gcp">GCP</span>
+        </button>
+        <button class="provider-btn" data-provider="vsphere">
+          <span class="provider-icon provider-vsphere">VS</span>
+        </button>
+        <button class="provider-btn" data-provider="proxmox">
+          <span class="provider-icon provider-proxmox">PX</span>
+        </button>
+        <button class="provider-btn" data-provider="openstack">
+          <span class="provider-icon provider-openstack">OS</span>
+        </button>
+      </div>
+
+      <div id="templateList" class="template-list">
+        <div class="empty-state">Loading templates...</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── CENTER: EDITOR + TABS ────────────────────────── -->
+  <main class="editor-area">
+    <div class="editor-header">
+      <div class="editor-tabs" id="editorTabs">
+        <button class="editor-tab active" data-tab="editor">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          Editor
+        </button>
+        <button class="editor-tab" data-tab="state">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+          State
+        </button>
+        <button class="editor-tab" data-tab="outputs">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          Outputs
+        </button>
+        <button class="editor-tab" data-tab="variables">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>
+          Variables
+        </button>
+      </div>
+
+      <div class="editor-file-info">
+        <span id="currentFileName" class="file-badge">No file open</span>
+        <button class="btn btn-sm btn-primary" id="btnSaveFile" style="display:none;">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+          Save
+        </button>
+      </div>
+    </div>
+
+    <!-- Editor Tab -->
+    <div class="tab-panel active" id="tab-editor">
+      <div id="editorPlaceholder" class="editor-placeholder">
+        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#7B42BC" stroke-width="1">
+          <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+        </svg>
+        <h2>TerraStudio</h2>
+        <p>Select or create a project to get started</p>
+        <div class="placeholder-tips">
+          <div class="tip">
+            <kbd>1</kbd> Create a new project using the dropdown above
+          </div>
+          <div class="tip">
+            <kbd>2</kbd> Use templates to generate provider configurations
+          </div>
+          <div class="tip">
+            <kbd>3</kbd> Run terraform commands from the right panel
+          </div>
+        </div>
+      </div>
+      <textarea id="codeEditor" style="display:none;"></textarea>
+    </div>
+
+    <!-- State Tab -->
+    <div class="tab-panel" id="tab-state">
+      <div class="tab-panel-content">
+        <div class="panel-toolbar">
+          <h3>Terraform State</h3>
+          <button class="btn btn-sm" id="btnRefreshState">Refresh</button>
+        </div>
+        <div id="stateView" class="state-view">
+          <div class="empty-state">No state file found. Run <code>terraform apply</code> to create state.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Outputs Tab -->
+    <div class="tab-panel" id="tab-outputs">
+      <div class="tab-panel-content">
+        <div class="panel-toolbar">
+          <h3>Terraform Outputs</h3>
+          <button class="btn btn-sm" id="btnRefreshOutputs">Refresh</button>
+        </div>
+        <div id="outputsView" class="outputs-view">
+          <div class="empty-state">No outputs found in state.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Variables Tab -->
+    <div class="tab-panel" id="tab-variables">
+      <div class="tab-panel-content">
+        <div class="panel-toolbar">
+          <h3>Variables (terraform.tfvars)</h3>
+          <button class="btn btn-sm btn-primary" id="btnSaveVars">Save tfvars</button>
+        </div>
+        <div class="variables-info">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          Values saved here will be written to <code>terraform.tfvars</code> in the project directory.
+        </div>
+        <textarea id="varsEditor" class="vars-textarea" placeholder="# terraform.tfvars&#10;aws_region = &quot;us-east-1&quot;&#10;environment = &quot;dev&quot;&#10;prefix = &quot;myapp&quot;"></textarea>
+      </div>
+    </div>
+  </main>
+
+  <!-- ── RIGHT SIDEBAR ─────────────────────────────────── -->
+  <aside class="sidebar sidebar-right">
+
+    <!-- Terraform Commands -->
+    <div class="sidebar-section">
+      <div class="sidebar-section-header">
+        <span>COMMANDS</span>
+        <button class="btn btn-icon btn-sm btn-danger" id="btnStopCommand" title="Stop Running Command" style="display:none;">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/></svg>
+        </button>
+      </div>
+
+      <div class="commands-list">
+        <div class="cmd-group">
+          <div class="cmd-group-label">SETUP</div>
+          <button class="cmd-btn" data-cmd="init" data-desc="Initialize working directory">
+            <span class="cmd-icon cmd-init">▶</span>
+            <div class="cmd-info">
+              <div class="cmd-name">terraform init</div>
+              <div class="cmd-desc">Initialize & download providers</div>
+            </div>
+          </button>
+          <button class="cmd-btn" data-cmd="validate" data-desc="Validate configuration">
+            <span class="cmd-icon cmd-validate">✓</span>
+            <div class="cmd-info">
+              <div class="cmd-name">terraform validate</div>
+              <div class="cmd-desc">Check syntax & config validity</div>
+            </div>
+          </button>
+          <button class="cmd-btn" data-cmd="fmt" data-desc="Format code" data-args="-recursive">
+            <span class="cmd-icon cmd-fmt">⌘</span>
+            <div class="cmd-info">
+              <div class="cmd-name">terraform fmt</div>
+              <div class="cmd-desc">Auto-format .tf files</div>
+            </div>
+          </button>
+        </div>
+
+        <div class="cmd-group">
+          <div class="cmd-group-label">EXECUTION</div>
+          <button class="cmd-btn" data-cmd="plan" data-desc="Create execution plan">
+            <span class="cmd-icon cmd-plan">▷</span>
+            <div class="cmd-info">
+              <div class="cmd-name">terraform plan</div>
+              <div class="cmd-desc">Preview infrastructure changes</div>
+            </div>
+          </button>
+          <button class="cmd-btn cmd-btn--apply" data-cmd="apply" data-desc="Apply changes" data-confirm="true">
+            <span class="cmd-icon cmd-apply">✦</span>
+            <div class="cmd-info">
+              <div class="cmd-name">terraform apply</div>
+              <div class="cmd-desc">Create/update infrastructure</div>
+            </div>
+          </button>
+          <button class="cmd-btn cmd-btn--destroy" data-cmd="destroy" data-desc="Destroy all resources" data-confirm="true">
+            <span class="cmd-icon cmd-destroy">✕</span>
+            <div class="cmd-info">
+              <div class="cmd-name">terraform destroy</div>
+              <div class="cmd-desc">Remove all resources</div>
+            </div>
+          </button>
+        </div>
+
+        <div class="cmd-group">
+          <div class="cmd-group-label">STATE</div>
+          <button class="cmd-btn" data-cmd="show" data-desc="Show state">
+            <span class="cmd-icon cmd-show">◉</span>
+            <div class="cmd-info">
+              <div class="cmd-name">terraform show</div>
+              <div class="cmd-desc">Display current state</div>
+            </div>
+          </button>
+          <button class="cmd-btn" data-cmd="output" data-desc="Show outputs">
+            <span class="cmd-icon cmd-output">⬓</span>
+            <div class="cmd-info">
+              <div class="cmd-name">terraform output</div>
+              <div class="cmd-desc">Show output values</div>
+            </div>
+          </button>
+          <button class="cmd-btn" data-cmd="state list" data-args="list" data-base="state" data-desc="List resources">
+            <span class="cmd-icon cmd-state">≡</span>
+            <div class="cmd-info">
+              <div class="cmd-name">terraform state list</div>
+              <div class="cmd-desc">List all managed resources</div>
+            </div>
+          </button>
+        </div>
+
+        <div class="cmd-group">
+          <div class="cmd-group-label">UTILITIES</div>
+          <button class="cmd-btn" data-cmd="providers" data-desc="List providers">
+            <span class="cmd-icon cmd-providers">⬡</span>
+            <div class="cmd-info">
+              <div class="cmd-name">terraform providers</div>
+              <div class="cmd-desc">Show required providers</div>
+            </div>
+          </button>
+          <button class="cmd-btn" data-cmd="version" data-desc="Terraform version">
+            <span class="cmd-icon cmd-version">ℹ</span>
+            <div class="cmd-info">
+              <div class="cmd-name">terraform version</div>
+              <div class="cmd-desc">Show version information</div>
+            </div>
+          </button>
+          <button class="cmd-btn" data-cmd="graph" data-desc="Generate graph">
+            <span class="cmd-icon cmd-graph">⬡</span>
+            <div class="cmd-info">
+              <div class="cmd-name">terraform graph</div>
+              <div class="cmd-desc">Output dependency graph (DOT)</div>
+            </div>
+          </button>
+        </div>
+
+        <!-- Custom Command -->
+        <div class="cmd-group">
+          <div class="cmd-group-label">CUSTOM</div>
+          <div class="custom-cmd">
+            <div class="custom-cmd-prefix">terraform</div>
+            <input type="text" id="customCmdInput" placeholder="plan -target=aws_instance.web" />
+            <button class="btn btn-sm btn-primary" id="btnRunCustom">Run</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Status Panel -->
+    <div class="sidebar-section status-panel">
+      <div class="sidebar-section-header">
+        <span>STATUS</span>
+      </div>
+      <div class="status-items">
+        <div class="status-item">
+          <span class="status-label">Project</span>
+          <span class="status-value" id="statusProject">—</span>
+        </div>
+        <div class="status-item">
+          <span class="status-label">Workspace</span>
+          <span class="status-value" id="statusWorkspace">default</span>
+        </div>
+        <div class="status-item">
+          <span class="status-label">Initialized</span>
+          <span class="status-value" id="statusInit">—</span>
+        </div>
+        <div class="status-item">
+          <span class="status-label">State</span>
+          <span class="status-value" id="statusState">—</span>
+        </div>
+        <div class="status-item">
+          <span class="status-label">Last Command</span>
+          <span class="status-value" id="statusLastCmd">—</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!--  TERMINAL PANEL                                        -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="terminal-panel" id="terminalPanel">
+  <div class="terminal-header">
+    <div class="terminal-title">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+      TERMINAL OUTPUT
+    </div>
+    <div class="terminal-controls">
+      <span id="terminalStatus" class="terminal-status"></span>
+      <button class="btn btn-icon btn-sm" id="btnClearTerminal" title="Clear">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+      </button>
+      <button class="btn btn-icon btn-sm" id="btnToggleTerminal" title="Collapse/Expand">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+      </button>
+    </div>
+  </div>
+  <div id="terminalOutput" class="terminal-output">
+    <div class="terminal-welcome">
+      <span class="ansi-purple">TerraStudio</span> – Web-based Terraform IDE<br/>
+      <span class="ansi-gray">Select a project and run terraform commands from the right panel.</span><br/>
+      <span class="ansi-gray">Supports: AWS · Azure · GCP · VMware vSphere · Proxmox · OpenStack</span>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!--  MODALS                                                -->
+<!-- ═══════════════════════════════════════════════════════ -->
+
+<!-- New Project Modal -->
+<div class="modal-overlay" id="modalNewProject">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>New Project</h3>
+      <button class="modal-close" data-modal="modalNewProject">✕</button>
+    </div>
+    <div class="modal-body">
+      <label>Project Name</label>
+      <input type="text" id="newProjectName" placeholder="my-infrastructure" class="modal-input" />
+      <div class="modal-hint">Project will be created in the <code>projects/</code> directory</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" data-modal="modalNewProject">Cancel</button>
+      <button class="btn btn-primary" id="btnCreateProject">Create Project</button>
+    </div>
+  </div>
+</div>
+
+<!-- New File Modal -->
+<div class="modal-overlay" id="modalNewFile">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>New File</h3>
+      <button class="modal-close" data-modal="modalNewFile">✕</button>
+    </div>
+    <div class="modal-body">
+      <label>File Name</label>
+      <input type="text" id="newFileName" placeholder="main.tf" class="modal-input" />
+      <div class="quick-files">
+        <span>Quick:</span>
+        <button class="btn btn-xs" data-filename="main.tf">main.tf</button>
+        <button class="btn btn-xs" data-filename="variables.tf">variables.tf</button>
+        <button class="btn btn-xs" data-filename="outputs.tf">outputs.tf</button>
+        <button class="btn btn-xs" data-filename="versions.tf">versions.tf</button>
+        <button class="btn btn-xs" data-filename="backend.tf">backend.tf</button>
+        <button class="btn btn-xs" data-filename="terraform.tfvars">terraform.tfvars</button>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" data-modal="modalNewFile">Cancel</button>
+      <button class="btn btn-primary" id="btnCreateFile">Create File</button>
+    </div>
+  </div>
+</div>
+
+<!-- New Workspace Modal -->
+<div class="modal-overlay" id="modalNewWorkspace">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>New Workspace</h3>
+      <button class="modal-close" data-modal="modalNewWorkspace">✕</button>
+    </div>
+    <div class="modal-body">
+      <label>Workspace Name</label>
+      <input type="text" id="newWorkspaceName" placeholder="staging" class="modal-input" />
+      <div class="quick-files">
+        <span>Common:</span>
+        <button class="btn btn-xs" data-wsname="dev">dev</button>
+        <button class="btn btn-xs" data-wsname="staging">staging</button>
+        <button class="btn btn-xs" data-wsname="prod">prod</button>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" data-modal="modalNewWorkspace">Cancel</button>
+      <button class="btn btn-primary" id="btnCreateWorkspace">Create Workspace</button>
+    </div>
+  </div>
+</div>
+
+<!-- Apply/Destroy Confirm Modal -->
+<div class="modal-overlay" id="modalConfirm">
+  <div class="modal modal-danger">
+    <div class="modal-header">
+      <h3 id="confirmTitle">Confirm Action</h3>
+      <button class="modal-close" data-modal="modalConfirm">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="confirmMessage"></p>
+      <div class="confirm-options">
+        <label class="checkbox-label">
+          <input type="checkbox" id="confirmAutoApprove" />
+          Auto-approve (skip interactive prompt)
+        </label>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" data-modal="modalConfirm">Cancel</button>
+      <button class="btn btn-danger" id="btnConfirmRun">Confirm & Run</button>
+    </div>
+  </div>
+</div>
+
+<!-- Environment Variables Modal -->
+<div class="modal-overlay" id="modalEnvVars">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <h3>Environment Variables</h3>
+      <button class="modal-close" data-modal="modalEnvVars">✕</button>
+    </div>
+    <div class="modal-body">
+      <p class="modal-desc">Set environment variables passed to terraform commands (e.g., AWS credentials, API keys).</p>
+      <div id="envVarsList" class="env-vars-list"></div>
+      <button class="btn btn-sm" id="btnAddEnvVar">+ Add Variable</button>
+      <div class="env-presets">
+        <span>Presets:</span>
+        <button class="btn btn-xs" data-preset="aws">AWS Credentials</button>
+        <button class="btn btn-xs" data-preset="azure">Azure Credentials</button>
+        <button class="btn btn-xs" data-preset="gcp">GCP Credentials</button>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" data-modal="modalEnvVars">Cancel</button>
+      <button class="btn btn-primary" id="btnSaveEnvVars">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Template Insert Modal -->
+<div class="modal-overlay" id="modalTemplate">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <h3 id="templateModalTitle">Insert Template</h3>
+      <button class="modal-close" data-modal="modalTemplate">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="templateModalDesc"></p>
+      <div class="template-target">
+        <label>Target file:</label>
+        <select id="templateTargetFile">
+          <option value="__new__">Create new file</option>
+        </select>
+        <input type="text" id="templateNewFileName" placeholder="main.tf" style="display:none;" class="modal-input" />
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" data-modal="modalTemplate">Cancel</button>
+      <button class="btn btn-primary" id="btnInsertTemplate">Insert Template</button>
+    </div>
+  </div>
+</div>
+
+<!-- Help Modal -->
+<div class="modal-overlay" id="modalHelp">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <h3>TerraStudio Help</h3>
+      <button class="modal-close" data-modal="modalHelp">✕</button>
+    </div>
+    <div class="modal-body help-content">
+      <h4>Quick Start</h4>
+      <ol>
+        <li>Create a new project (or select existing)</li>
+        <li>Use templates to generate provider configuration files</li>
+        <li>Edit files in the code editor</li>
+        <li>Run <strong>terraform init</strong> to initialize</li>
+        <li>Run <strong>terraform plan</strong> to preview changes</li>
+        <li>Run <strong>terraform apply</strong> to deploy</li>
+      </ol>
+
+      <h4>Supported Providers</h4>
+      <table class="help-table">
+        <tr><td><strong>AWS</strong></td><td>EC2, VPC, S3, RDS, EKS, Lambda, IAM, Route53</td></tr>
+        <tr><td><strong>Azure</strong></td><td>VMs, VNets, AKS, Storage, SQL, Key Vault</td></tr>
+        <tr><td><strong>GCP</strong></td><td>Compute, GKE, Cloud Storage, Cloud SQL, IAM</td></tr>
+        <tr><td><strong>VMware vSphere</strong></td><td>VMs, Datastores, Networks, Clusters</td></tr>
+        <tr><td><strong>Proxmox</strong></td><td>QEMU VMs, LXC Containers, Storage</td></tr>
+        <tr><td><strong>OpenStack</strong></td><td>Instances, Networks, Volumes, Floating IPs</td></tr>
+      </table>
+
+      <h4>Keyboard Shortcuts</h4>
+      <table class="help-table">
+        <tr><td><kbd>Ctrl+S</kbd></td><td>Save current file</td></tr>
+        <tr><td><kbd>Ctrl+/</kbd></td><td>Toggle comment</td></tr>
+      </table>
+
+      <h4>Terraform Requirements</h4>
+      <p>Terraform CLI must be installed and available in your system PATH. Download from <a href="https://www.terraform.io/downloads" target="_blank">terraform.io/downloads</a></p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-primary" data-modal="modalHelp">Close</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
